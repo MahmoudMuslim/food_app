@@ -1,5 +1,5 @@
 import { Link, useRouter } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
@@ -14,6 +14,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { isRTL } from '@/i18n';
 import { useAuthStore } from '@/store/useAuthStore';
+import { fetchGitHubUser, GitHubUser } from '@/services/api';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -26,10 +27,27 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
+  const [gitHubUser, setGitHubUser] = useState<GitHubUser | null>(null);
+  const [apiLoading, setApiLoading] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
+
   const handleLogin = async () => {
     await login(email, password);
     if (!error) {
       router.replace('/');
+    }
+  };
+
+  const handleFetchGitHubUser = async () => {
+    setApiLoading(true);
+    setApiError(null);
+    try {
+      const user = await fetchGitHubUser(1);
+      setGitHubUser(user);
+    } catch (err) {
+      setApiError(err instanceof Error ? err.message : 'Failed to fetch GitHub user');
+    } finally {
+      setApiLoading(false);
     }
   };
 
@@ -59,6 +77,34 @@ export default function LoginScreen() {
             <GlassButton loading={loading} onPress={handleLogin} style={styles.button} theme={theme}>
               {loading ? t('creating') : t('logIn')}
             </GlassButton>
+
+            <GlassButton
+              loading={apiLoading}
+              onPress={handleFetchGitHubUser}
+              style={styles.button}
+              theme={theme}
+            >
+              {apiLoading ? 'Fetching…' : 'Test API (GitHub User #1)'}
+            </GlassButton>
+
+            {apiError && (
+              <Text style={[styles.error, { textAlign: rtl ? 'right' : 'left' }]}>{apiError}</Text>
+            )}
+
+            {gitHubUser && (
+              <View style={[styles.userCard, { backgroundColor: theme === 'dark' ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' }]}>
+                <Image
+                  source={{ uri: gitHubUser.avatar_url }}
+                  style={styles.avatar}
+                />
+                <View>
+                  <Text style={[styles.userName, { color: titleColor }]}>{gitHubUser.login}</Text>
+                  <Text style={[styles.userMeta, { color: titleColor }]}>
+                    id: {gitHubUser.id} · {gitHubUser.type}
+                  </Text>
+                </View>
+              </View>
+            )}
 
             <View style={styles.divider} />
             <View style={styles.linkRow}>
@@ -110,5 +156,16 @@ const styles = StyleSheet.create({
   linkText: { color: '#333', fontSize: 14 },
   link: { color: '#111', fontWeight: '700', fontSize: 14 },
   error: { color: '#b3261e', fontSize: 13, marginBottom: 6 },
+  userCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 6,
+    padding: 12,
+    borderRadius: 12,
+  },
+  avatar: { width: 48, height: 48, borderRadius: 24 },
+  userName: { fontSize: 16, fontWeight: '700' },
+  userMeta: { fontSize: 13, opacity: 0.8 },
   gradient: { ...StyleSheet.absoluteFill },
 });

@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useRef } from 'react';
 import { BlurTargetView, BlurView } from 'expo-blur';
 
@@ -13,7 +13,7 @@ export interface GlassBackdropProps {
  * Liquid glass backdrop. Theme-aware blur tint.
  */
 export function GlassBackdrop({ backdrop, children, style, theme = 'light' }: GlassBackdropProps) {
-  const targetRef = useRef<React.ComponentRef<typeof BlurTargetView> | null>(null);
+  const targetRef = useRef<any>(null);
 
   return (
     <View style={[styles.container, style]}>
@@ -27,7 +27,9 @@ export function GlassBackdrop({ backdrop, children, style, theme = 'light' }: Gl
         blurMethod="dimezisBlurViewSdk31Plus"
         tint={theme === 'dark' ? 'dark' : 'light'}
       />
-      <View style={styles.content}>{children}</View>
+      <ScrollView style={styles.content}>
+        {children}
+      </ScrollView>
     </View>
   );
 }
