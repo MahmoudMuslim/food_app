@@ -1,5 +1,5 @@
 import { Link, useRouter } from 'expo-router';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, Image, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState } from 'react';
@@ -14,6 +14,7 @@ import { SettingsToggles } from '@/components/SettingsToggles';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { isRTL } from '@/i18n';
 import { useAuthStore } from '@/store/useAuthStore';
+import { fetchGitHubUser, GitHubUser } from '@/services/api';
 
 export default function SignUpScreen() {
   const router = useRouter();
@@ -27,6 +28,10 @@ export default function SignUpScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+
+  const [gitHubUser, setGitHubUser] = useState<GitHubUser | null>(null);
+  const [apiLoading, setApiLoading] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
 
   const opacity = useMemo(() => new Animated.Value(0), []);
   const translateY = useMemo(() => new Animated.Value(40), []);
@@ -54,11 +59,25 @@ export default function SignUpScreen() {
     }
   };
 
+  const handleFetchGitHubUser = async () => {
+    setApiLoading(true);
+    setApiError(null);
+    try {
+      const user = await fetchGitHubUser(1);
+      setGitHubUser(user);
+    } catch (err) {
+      setApiError(err instanceof Error ? err.message : 'Failed to fetch GitHub user');
+    } finally {
+      setApiLoading(false);
+    }
+  };
+
   const cardFill = theme === 'dark' ? 'rgba(255, 255, 255, 0.15)' : 'rgba(255, 255, 255, 0.45)';
   const cardBorder = theme === 'dark' ? 'rgba(255, 255, 255, 0.25)' : 'rgba(255, 255, 255, 0.65)';
   const titleColor = theme === 'dark' ? '#fff' : '#111';
   const subtitleColor = theme === 'dark' ? '#ccc' : '#444';
   const linkColor = theme === 'dark' ? '#fff' : '#111';
+  const userCardBg = theme === 'dark' ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: theme === 'dark' ? '#0b2523' : '#115e59' }]} edges={['top', 'bottom', 'left', 'right']}>
@@ -89,6 +108,34 @@ export default function SignUpScreen() {
               <GlassButton loading={loading} onPress={handleSignUp} style={styles.button} theme={theme}>
                 {loading ? t('creating') : t('createAccount')}
               </GlassButton>
+
+              <GlassButton
+                loading={apiLoading}
+                onPress={handleFetchGitHubUser}
+                style={styles.button}
+                theme={theme}
+              >
+                {apiLoading ? 'Fetching…' : 'Test API (GitHub User #1)'}
+              </GlassButton>
+
+              {apiError && (
+                <Text style={[styles.error, { textAlign: rtl ? 'right' : 'left' }]}>{apiError}</Text>
+              )}
+
+              {gitHubUser && (
+                <View style={[styles.userCard, { backgroundColor: userCardBg }]}>
+                  <Image
+                    source={{ uri: gitHubUser.avatar_url }}
+                    style={styles.avatar}
+                  />
+                  <View>
+                    <Text style={[styles.userName, { color: titleColor }]}>{gitHubUser.login}</Text>
+                    <Text style={[styles.userMeta, { color: subtitleColor }]}>
+                      id: {gitHubUser.id} · {gitHubUser.type}
+                    </Text>
+                  </View>
+                </View>
+              )}
 
               <View style={styles.divider} />
               <View style={styles.linkRow}>
@@ -144,5 +191,16 @@ const styles = StyleSheet.create({
   linkText: { color: '#333', fontSize: 14 },
   link: { color: '#111', fontWeight: '700', fontSize: 14 },
   error: { color: '#b3261e', fontSize: 13, marginBottom: 6 },
+  userCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 10,
+    padding: 12,
+    borderRadius: 12,
+  },
+  avatar: { width: 48, height: 48, borderRadius: 24 },
+  userName: { fontSize: 16, fontWeight: '700' },
+  userMeta: { fontSize: 13, opacity: 0.8 },
   gradient: { ...StyleSheet.absoluteFill },
 });
